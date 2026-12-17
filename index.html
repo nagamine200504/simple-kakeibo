@@ -23,7 +23,12 @@
   <main class="app">
     <header class="app-header">
       <h1>簡易家計簿</h1>
-      <button id="exportButton" class="sub-button small" type="button">CSV保存</button>
+      <div class="header-buttons">
+        <button id="importButton" class="sub-button small" type="button">CSV読込</button>
+        <button id="exportButton" class="sub-button small" type="button">CSV保存</button>
+      </div>
+      <!-- CSV読込用のファイル選択（画面には出さず、ボタンから開く） -->
+      <input id="importFileInput" type="file" accept=".csv,text/csv" hidden>
     </header>
 
     <!-- 表示する月を切り替える -->
@@ -90,7 +95,7 @@
       <h2>記録一覧</h2>
       <ul id="entryList" class="entry-list"></ul>
       <p id="emptyMessage" class="empty-message">この月の記録はまだありません。</p>
-      <p class="note">記録はこのスマホの中だけに保存されます。機種変更の前などは「CSV保存」で控えを取ってください。</p>
+      <p class="note">記録はこのスマホの中だけに保存されます。機種変更の前などは「CSV保存」で控えを取り、新しいスマホで「CSV読込」から戻せます。</p>
     </section>
   </main>
 

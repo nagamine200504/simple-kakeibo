@@ -421,6 +421,158 @@ document.getElementById("exportButton").addEventListener("click", () => {
 });
 
 // ============================================================
+// CSV 読み込み（控えから戻す用）
+// 「CSV保存」で作ったファイルを読み込む。同じ記録が既にある
+// 場合は重複として飛ばすので、同じファイルを2回読んでも
+// 記録が2倍にはならない。
+// ============================================================
+
+// CSVの文字を、行ごとの配列に分ける。
+// メモの中にカンマや改行があっても、"..." で囲まれていれば
+// 区切りと間違えないように、1文字ずつ読んでいく。
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (inQuotes) {
+      if (char === '"' && text[i + 1] === '"') {
+        field += '"'; // "" は「"」1文字の意味
+        i++;
+      } else if (char === '"') {
+        inQuotes = false;
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text[i + 1] === "\n") i++;
+      row.push(field);
+      field = "";
+      if (row.some((value) => value !== "")) rows.push(row);
+      row = [];
+    } else {
+      field += char;
+    }
+  }
+  row.push(field);
+  if (row.some((value) => value !== "")) rows.push(row);
+  return rows;
+}
+
+const importFileInput = document.getElementById("importFileInput");
+document.getElementById("importButton").addEventListener("click", () => {
+  importFileInput.click();
+});
+
+importFileInput.addEventListener("change", async () => {
+  const file = importFileInput.files[0];
+  importFileInput.value = ""; // 同じファイルをもう一度選べるようにする
+  if (!file) return;
+
+  // 先頭の \uFEFF（Excel用の目印）があれば取り除く
+  const text = (await file.text()).replace(/^\uFEFF/, "");
+  const rows = parseCsv(text);
+  if (!rows.length) {
+    alert("CSVの中身が空でした。");
+    return;
+  }
+
+  // 1行目は見出し。列の名前から位置を調べるので、列の順番が
+  // 変わっていても読める
+  const header = rows[0].map((name) => name.trim());
+  const column = (name) => header.indexOf(name);
+  const dateCol = column("日付");
+  const typeCol = column("種類");
+  const amountCol = column("金額");
+  if (dateCol < 0 || typeCol < 0 || amountCol < 0) {
+    alert("このCSVは読み込めませんでした。「CSV保存」で作ったファイルを選んでください。");
+    return;
+  }
+  const categoryCol = column("カテゴリ");
+  const memoCol = column("メモ");
+  const reimbursableCol = column("後で返ってくる");
+  const reimbursedCol = column("回収済み");
+  const isYes = (value) => ["はい", "true", "1", "○"].includes((value || "").trim());
+
+  // 既にある記録の数え上げ（重複チェック用）。
+  // 同じ内容の記録が本当に2件ある場合も壊さないよう、件数で比べる
+  const keyOf = (e) =>
+    [e.date, e.type, e.category, e.amount, e.memo || "", e.reimbursable ? 1 : 0, e.reimbursed ? 1 : 0].join("|");
+  const existingCounts = new Map();
+  for (const entry of entries) {
+    existingCounts.set(keyOf(entry), (existingCounts.get(keyOf(entry)) || 0) + 1);
+  }
+
+  const toAdd = [];
+  let skippedDuplicates = 0;
+  let skippedInvalid = 0;
+
+  for (const row of rows.slice(1)) {
+    const date = (row[dateCol] || "").trim();
+    const typeText = (row[typeCol] || "").trim();
+    const type = typeText === "収入" || typeText === "income" ? "income"
+      : typeText === "支出" || typeText === "expense" ? "expense" : null;
+    const amount = Math.floor(Number((row[amountCol] || "").replace(/[¥,\s]/g, "")));
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !type || !amount || amount <= 0) {
+      skippedInvalid++;
+      continue;
+    }
+
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      type,
+      amount,
+      date,
+      category: (categoryCol >= 0 && row[categoryCol]?.trim()) || "その他",
+      memo: memoCol >= 0 ? (row[memoCol] || "").trim() : "",
+      reimbursable: type === "expense" && reimbursableCol >= 0 && isYes(row[reimbursableCol]),
+      reimbursed: false,
+      createdAt: Date.now(),
+    };
+    entry.reimbursed = entry.reimbursable && reimbursedCol >= 0 && isYes(row[reimbursedCol]);
+
+    const key = keyOf(entry);
+    if (existingCounts.get(key) > 0) {
+      existingCounts.set(key, existingCounts.get(key) - 1);
+      skippedDuplicates++;
+      continue;
+    }
+    toAdd.push(entry);
+  }
+
+  if (!toAdd.length) {
+    alert(
+      `追加できる記録がありませんでした。` +
+      (skippedDuplicates ? `（重複 ${skippedDuplicates}件を飛ばしました）` : "") +
+      (skippedInvalid ? `（読めない行 ${skippedInvalid}件）` : "")
+    );
+    return;
+  }
+
+  const message =
+    `${toAdd.length}件の記録を追加しますか？` +
+    (skippedDuplicates ? `\n重複 ${skippedDuplicates}件は飛ばします。` : "") +
+    (skippedInvalid ? `\n読めない行 ${skippedInvalid}件は飛ばします。` : "");
+  if (!confirm(message)) return;
+
+  entries.push(...toAdd);
+  saveEntries();
+  // 追加した一番新しい記録の月に表示を合わせる
+  viewMonth = toAdd.map((entry) => entry.date).sort().at(-1).slice(0, 7);
+  render();
+  alert(`${toAdd.length}件の記録を追加しました。`);
+});
+
+// ============================================================
 // 起動
 // ============================================================
 
