@@ -113,6 +113,15 @@ body {
 .income-text { color: var(--income); }
 .expense-text { color: var(--accent); }
 
+/* 返金待ちの合計（月をまたいでも残るので全期間で出す） */
+.pending-row {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pending-row strong { color: var(--income); font-size: 16px; }
+
 /* カテゴリ別の支出バー */
 .breakdown { margin-top: 16px; text-align: left; }
 .breakdown:empty { margin-top: 0; }
@@ -238,6 +247,21 @@ body {
   border-color: var(--income);
 }
 
+/* 「後で返ってくる」のチェック */
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.check-field input[type="checkbox"] {
+  width: 22px; height: 22px;
+  accent-color: var(--income);
+}
+
 .form-error { color: var(--danger); font-size: 14px; margin: 12px 0 0; }
 
 .form-buttons {
@@ -287,7 +311,43 @@ button:active { transform: scale(0.97); }
 .entry-list li:first-child { border-top: none; }
 
 .entry-main { flex: 1; min-width: 0; cursor: pointer; }
-.entry-title { font-weight: 700; }
+.entry-title { font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* 返金待ち／回収済みの目印バッジ */
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--income);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.badge.done {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+/* 「返ってきた」ボタン */
+.settle-button {
+  border: 1px solid var(--income);
+  background: none;
+  color: var(--income);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.settle-button.done {
+  border-color: var(--border);
+  color: var(--muted);
+  font-weight: 400;
+}
 .entry-sub { color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
 
 .entry-amount {

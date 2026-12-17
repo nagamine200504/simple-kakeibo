@@ -41,6 +41,7 @@
         <p>収入 <strong id="incomeTotal" class="income-text">¥0</strong></p>
         <p>支出 <strong id="expenseTotal" class="expense-text">¥0</strong></p>
       </div>
+      <p id="pendingRow" class="pending-row" hidden>返金待ち（全期間） <strong id="pendingTotal">¥0</strong></p>
       <div id="categoryBreakdown" class="breakdown"></div>
     </section>
 
@@ -68,6 +69,12 @@
 
       <label class="field-label" for="memoInput">メモ（任意）</label>
       <input id="memoInput" class="text-input" type="text" placeholder="例：昼ごはん" autocomplete="off">
+
+      <!-- 後日返ってくるお金（バイトの交通費の経費、親からの振込など）の目印 -->
+      <label id="reimbursableField" class="check-field">
+        <input id="reimbursableInput" type="checkbox">
+        後で返ってくる（経費・立替など）
+      </label>
 
       <p id="formError" class="form-error" role="alert" hidden></p>
 

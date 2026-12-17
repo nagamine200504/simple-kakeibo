@@ -16,7 +16,7 @@ const STORAGE_KEY = "simple-kakeibo-entries-v1";
 // カテゴリは支出と収入で分ける。増やしたいときはここに足すだけ。
 const CATEGORIES = {
   expense: ["食費", "交通", "日用品", "娯楽", "交際", "その他"],
-  income: ["バイト", "仕送り", "その他"],
+  income: ["バイト", "仕送り", "返金", "その他"],
 };
 
 // --- 状態 ---
@@ -33,6 +33,8 @@ const el = {
   incomeTotal: document.getElementById("incomeTotal"),
   expenseTotal: document.getElementById("expenseTotal"),
   categoryBreakdown: document.getElementById("categoryBreakdown"),
+  pendingRow: document.getElementById("pendingRow"),
+  pendingTotal: document.getElementById("pendingTotal"),
   formTitle: document.getElementById("formTitle"),
   expenseTypeButton: document.getElementById("expenseTypeButton"),
   incomeTypeButton: document.getElementById("incomeTypeButton"),
@@ -40,6 +42,8 @@ const el = {
   dateInput: document.getElementById("dateInput"),
   categoryChips: document.getElementById("categoryChips"),
   memoInput: document.getElementById("memoInput"),
+  reimbursableField: document.getElementById("reimbursableField"),
+  reimbursableInput: document.getElementById("reimbursableInput"),
   formError: document.getElementById("formError"),
   submitButton: document.getElementById("submitButton"),
   cancelEditButton: document.getElementById("cancelEditButton"),
@@ -112,6 +116,16 @@ function render() {
   el.incomeTotal.textContent = formatYen(income);
   el.expenseTotal.textContent = formatYen(expense);
 
+  // 返金待ちは翌月に返ってくることもあるので、月ではなく全期間で数える
+  const pending = entries.filter(
+    (entry) => entry.type === "expense" && entry.reimbursable && !entry.reimbursed
+  );
+  el.pendingRow.hidden = pending.length === 0;
+  if (pending.length) {
+    const total = pending.reduce((sum, entry) => sum + entry.amount, 0);
+    el.pendingTotal.textContent = `${formatYen(total)}（${pending.length}件）`;
+  }
+
   renderBreakdown(monthEntries);
   renderList(monthEntries);
   renderForm();
@@ -171,7 +185,16 @@ function renderList(monthEntries) {
     main.title = "タップで編集";
     const title = document.createElement("div");
     title.className = "entry-title";
-    title.textContent = entry.category;
+    const categoryName = document.createElement("span");
+    categoryName.textContent = entry.category;
+    title.appendChild(categoryName);
+    // 後で返ってくるものには目印バッジを付ける
+    if (entry.reimbursable) {
+      const badge = document.createElement("span");
+      badge.className = "badge" + (entry.reimbursed ? " done" : "");
+      badge.textContent = entry.reimbursed ? "回収済み" : "返金待ち";
+      title.appendChild(badge);
+    }
     const sub = document.createElement("div");
     sub.className = "entry-sub";
     sub.textContent = entry.memo
@@ -197,7 +220,23 @@ function renderList(monthEntries) {
       render();
     });
 
-    item.append(main, amount, deleteButton);
+    item.append(main, amount);
+
+    // 返金待ちの記録には「返ってきた」ボタンを出す（押すと回収済みになる）
+    if (entry.reimbursable) {
+      const settleButton = document.createElement("button");
+      settleButton.className = "settle-button" + (entry.reimbursed ? " done" : "");
+      settleButton.type = "button";
+      settleButton.textContent = entry.reimbursed ? "戻す" : "返ってきた";
+      settleButton.addEventListener("click", () => {
+        entry.reimbursed = !entry.reimbursed;
+        saveEntries();
+        render();
+      });
+      item.appendChild(settleButton);
+    }
+
+    item.appendChild(deleteButton);
     el.entryList.appendChild(item);
   }
 }
@@ -222,6 +261,9 @@ function renderForm() {
     });
     el.categoryChips.appendChild(chip);
   }
+
+  // 「後で返ってくる」は支出のときだけ出す
+  el.reimbursableField.hidden = isIncome;
 
   el.formTitle.textContent = editingId ? "記録を直す" : "記録する";
   el.submitButton.textContent = editingId ? "更新する" : "記録する";
@@ -250,6 +292,7 @@ function resetForm() {
   editingId = null;
   el.amountInput.value = "";
   el.memoInput.value = "";
+  el.reimbursableInput.checked = false;
   el.dateInput.value = dateKey(new Date());
   showError("");
 }
@@ -261,6 +304,7 @@ function startEdit(entry) {
   el.amountInput.value = entry.amount;
   el.dateInput.value = entry.date;
   el.memoInput.value = entry.memo || "";
+  el.reimbursableInput.checked = Boolean(entry.reimbursable);
   showError("");
   renderForm();
   el.amountInput.focus();
@@ -285,6 +329,9 @@ el.submitButton.addEventListener("click", () => {
     return;
   }
 
+  // 目印は支出のときだけ。回収済みの状態は編集しても保つ
+  const reimbursable = formType === "expense" && el.reimbursableInput.checked;
+
   if (editingId) {
     const entry = entries.find((e) => e.id === editingId);
     if (entry) {
@@ -294,6 +341,8 @@ el.submitButton.addEventListener("click", () => {
         date,
         category: formCategory,
         memo: el.memoInput.value.trim(),
+        reimbursable,
+        reimbursed: reimbursable ? Boolean(entry.reimbursed) : false,
       });
     }
   } else {
@@ -304,6 +353,8 @@ el.submitButton.addEventListener("click", () => {
       date,
       category: formCategory,
       memo: el.memoInput.value.trim(),
+      reimbursable,
+      reimbursed: false,
       createdAt: Date.now(),
     });
   }
@@ -335,7 +386,7 @@ document.getElementById("exportButton").addEventListener("click", () => {
     return;
   }
   const escape = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const rows = [["日付", "種類", "カテゴリ", "金額", "メモ"]];
+  const rows = [["日付", "種類", "カテゴリ", "金額", "メモ", "後で返ってくる", "回収済み"]];
   for (const entry of [...entries].sort((a, b) => a.date.localeCompare(b.date))) {
     rows.push([
       entry.date,
@@ -343,6 +394,8 @@ document.getElementById("exportButton").addEventListener("click", () => {
       entry.category,
       entry.amount,
       entry.memo || "",
+      entry.reimbursable ? "はい" : "",
+      entry.reimbursed ? "はい" : "",
     ]);
   }
   // 先頭の \uFEFF は Excel が日本語を正しく読むための目印
