@@ -10,7 +10,7 @@
 // ファイルを更新したら CACHE_NAME の数字を上げること。
 // ============================================================
 
-const CACHE_NAME = "kakeibo-v2";
+const CACHE_NAME = "kakeibo-v3";
 const FILES_TO_CACHE = [
   ".",
   "index.html",

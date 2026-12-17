@@ -113,13 +113,16 @@ body {
 .income-text { color: var(--income); }
 .expense-text { color: var(--accent); }
 
-/* 返金待ちの合計（月をまたいでも残るので全期間で出す） */
+/* 実質支出と返金待ちの合計 */
+.effective-row,
 .pending-row {
   margin: 12px 0 0;
   font-size: 14px;
   color: var(--muted);
 }
 
+.effective-row strong { color: var(--accent); font-size: 18px; }
+.pending-row { margin-top: 6px; }
 .pending-row strong { color: var(--income); font-size: 16px; }
 
 /* カテゴリ別の支出バー */

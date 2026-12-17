@@ -33,6 +33,8 @@ const el = {
   incomeTotal: document.getElementById("incomeTotal"),
   expenseTotal: document.getElementById("expenseTotal"),
   categoryBreakdown: document.getElementById("categoryBreakdown"),
+  effectiveRow: document.getElementById("effectiveRow"),
+  effectiveExpense: document.getElementById("effectiveExpense"),
   pendingRow: document.getElementById("pendingRow"),
   pendingTotal: document.getElementById("pendingTotal"),
   formTitle: document.getElementById("formTitle"),
@@ -115,6 +117,16 @@ function render() {
   el.balanceLabel.textContent = formatYen(income - expense);
   el.incomeTotal.textContent = formatYen(income);
   el.expenseTotal.textContent = formatYen(expense);
+
+  // 実質支出 = その月の支出から、返ってくる分（返金待ち＋回収済み）を引いた
+  // 「結局自分が負担した分」。目印のある記録がある月だけ表示する
+  const reimbursableMonth = monthEntries
+    .filter((entry) => entry.type === "expense" && entry.reimbursable)
+    .reduce((total, entry) => total + entry.amount, 0);
+  el.effectiveRow.hidden = reimbursableMonth === 0;
+  if (reimbursableMonth) {
+    el.effectiveExpense.textContent = formatYen(expense - reimbursableMonth);
+  }
 
   // 返金待ちは翌月に返ってくることもあるので、月ではなく全期間で数える
   const pending = entries.filter(
