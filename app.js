@@ -598,7 +598,12 @@ const SYNCED_IDS_KEY = "simple-kakeibo-synced-ids-v1";
 let currentUser = null;
 let firestoreDb = null;
 let unsubscribeSnapshot = null;
-let syncedIds = new Set(JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || "[]"));
+let syncedIds = new Set();
+try {
+  syncedIds = new Set(JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || "[]"));
+} catch {
+  syncedIds = new Set();
+}
 
 const syncEl = {
   status: document.getElementById("syncStatus"),
@@ -669,12 +674,25 @@ function initSync() {
     return;
   }
 
-  firebase.initializeApp(window.FIREBASE_CONFIG);
-  firestoreDb = firebase.firestore();
+  try {
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    firestoreDb = firebase.firestore();
+  } catch {
+    setSyncStatus("同期の初期化に失敗しました。アプリを開き直してみてください。");
+    return;
+  }
   // オフラインでも記録できて、つながったときに送れるようにする
   firestoreDb.enablePersistence().catch(() => {});
 
+  // ログイン状態の確認が長引いたら、その旨を表示する
+  const authTimeout = setTimeout(() => {
+    if (syncEl.status.textContent === "同期の状態を確認中…") {
+      setSyncStatus("同期の確認に時間がかかっています。通信を確認して、アプリを開き直してみてください。");
+    }
+  }, 10000);
+
   firebase.auth().onAuthStateChanged((user) => {
+    clearTimeout(authTimeout);
     currentUser = user;
     if (unsubscribeSnapshot) {
       unsubscribeSnapshot();
