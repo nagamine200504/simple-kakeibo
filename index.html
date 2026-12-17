@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- スマホの画面幅に合わせるための設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>簡易家計簿</title>
+  <meta name="description" content="収入と支出をシンプルに記録できる簡易家計簿">
+  <meta name="theme-color" content="#7a8b99">
+
+  <!-- PWA: ホーム画面に追加したときの名前・アイコン・表示方法は manifest が決める -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <!-- iPhone (Safari) 用のホーム画面アイコンと全画面表示 -->
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="家計簿">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>簡易家計簿</h1>
+      <button id="exportButton" class="sub-button small" type="button">CSV保存</button>
+    </header>
+
+    <!-- 表示する月を切り替える -->
+    <nav class="month-nav" aria-label="月を切り替える">
+      <button id="prevMonthButton" class="icon-button" type="button" aria-label="前の月">‹</button>
+      <p id="monthLabel" class="month-label"></p>
+      <button id="nextMonthButton" class="icon-button" type="button" aria-label="次の月">›</button>
+    </nav>
+
+    <!-- その月の合計 -->
+    <section class="card summary" aria-live="polite">
+      <p class="summary-label">収支</p>
+      <p id="balanceLabel" class="balance">¥0</p>
+      <div class="summary-row">
+        <p>収入 <strong id="incomeTotal" class="income-text">¥0</strong></p>
+        <p>支出 <strong id="expenseTotal" class="expense-text">¥0</strong></p>
+      </div>
+      <div id="categoryBreakdown" class="breakdown"></div>
+    </section>
+
+    <!-- 記録するフォーム -->
+    <section class="card">
+      <h2 id="formTitle">記録する</h2>
+
+      <!-- 支出 / 収入 の切り替え -->
+      <div class="segmented" role="group" aria-label="支出か収入か">
+        <button id="expenseTypeButton" type="button" class="segmented-button is-active">支出</button>
+        <button id="incomeTypeButton" type="button" class="segmented-button">収入</button>
+      </div>
+
+      <label class="field-label" for="amountInput">金額</label>
+      <div class="amount-row">
+        <span aria-hidden="true">¥</span>
+        <input id="amountInput" type="number" inputmode="numeric" min="1" step="1" placeholder="0">
+      </div>
+
+      <label class="field-label" for="dateInput">日付</label>
+      <input id="dateInput" class="text-input" type="date">
+
+      <p class="field-label" id="categoryLabel">カテゴリ</p>
+      <div id="categoryChips" class="chips" role="group" aria-labelledby="categoryLabel"></div>
+
+      <label class="field-label" for="memoInput">メモ（任意）</label>
+      <input id="memoInput" class="text-input" type="text" placeholder="例：昼ごはん" autocomplete="off">
+
+      <p id="formError" class="form-error" role="alert" hidden></p>
+
+      <div class="form-buttons">
+        <button id="cancelEditButton" class="sub-button" type="button" hidden>キャンセル</button>
+        <button id="submitButton" class="main-button" type="button">記録する</button>
+      </div>
+    </section>
+
+    <!-- その月の記録一覧 -->
+    <section class="card">
+      <h2>記録一覧</h2>
+      <ul id="entryList" class="entry-list"></ul>
+      <p id="emptyMessage" class="empty-message">この月の記録はまだありません。</p>
+      <p class="note">記録はこのスマホの中だけに保存されます。機種変更の前などは「CSV保存」で控えを取ってください。</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

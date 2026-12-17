@@ -1,0 +1,309 @@
+/* ============================================================
+   style.css — 見た目の担当
+   色は CSS 変数（--名前）にまとめてある。ここを変えると
+   アプリ全体の色が変わる。ポモドーロと同じ、落ち着いた
+   グレー青とセージ緑の組み合わせ。
+   ============================================================ */
+
+:root {
+  --accent: #7a8b99;        /* 支出・メインの色（落ち着いたグレー青） */
+  --income: #7d9b8a;        /* 収入の色（やわらかいセージ緑） */
+  --bg: #f4f5f4;
+  --surface: #ffffff;
+  --text: #33383b;
+  --muted: #8b9499;
+  --border: #e2e6e4;
+  --danger: #b07a7a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #9db2c0;
+    --income: #a3c2ae;
+    --bg: #1c1f20;
+    --surface: #262a2c;
+    --text: #eceff0;
+    --muted: #a3adb2;
+    --border: #383e40;
+    --danger: #c99a9a;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px 20px calc(32px + env(safe-area-inset-bottom));
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app-header h1 { font-size: 20px; margin: 8px 0; }
+
+.card {
+  margin-top: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+
+.card h2 { font-size: 16px; margin: 0 0 12px; }
+
+/* --- 月の切り替え --- */
+.month-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.month-label {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  min-width: 140px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  width: 40px; height: 40px;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* --- 合計 --- */
+.summary { text-align: center; }
+.summary-label { margin: 0; font-size: 13px; color: var(--muted); }
+
+.balance {
+  margin: 2px 0 8px;
+  font-size: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  font-size: 15px;
+}
+
+.summary-row p { margin: 0; }
+.income-text { color: var(--income); }
+.expense-text { color: var(--accent); }
+
+/* カテゴリ別の支出バー */
+.breakdown { margin-top: 16px; text-align: left; }
+.breakdown:empty { margin-top: 0; }
+
+.breakdown-row {
+  display: grid;
+  grid-template-columns: 72px 1fr 84px;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+
+.breakdown-bar-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.breakdown-bar {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0.85;
+}
+
+.breakdown-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- フォーム --- */
+.segmented {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+}
+
+.segmented-button {
+  flex: 1;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.segmented-button.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.segmented-button.is-active.income {
+  background: var(--income);
+}
+
+.field-label {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 16px 0 6px;
+}
+
+.amount-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.amount-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.text-input {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 16px; /* 16px 未満だと iPhone で入力時にズームしてしまう */
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+/* カテゴリの選択チップ */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.chip {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.chip.is-active.income {
+  background: var(--income);
+  border-color: var(--income);
+}
+
+.form-error { color: var(--danger); font-size: 14px; margin: 12px 0 0; }
+
+.form-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.main-button {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 13px 32px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sub-button {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  padding: 12px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.sub-button.small { padding: 8px 14px; font-size: 13px; }
+
+button:active { transform: scale(0.97); }
+
+/* --- 記録一覧 --- */
+.entry-list { list-style: none; margin: 0; padding: 0; }
+
+.entry-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.entry-list li:first-child { border-top: none; }
+
+.entry-main { flex: 1; min-width: 0; cursor: pointer; }
+.entry-title { font-weight: 700; }
+.entry-sub { color: var(--muted); font-size: 12px; margin-top: 2px; overflow-wrap: anywhere; }
+
+.entry-amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.delete-button {
+  border: none;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 16px;
+  padding: 4px 6px;
+}
+
+.empty-message { color: var(--muted); font-size: 14px; margin: 0; }
+.note { color: var(--muted); font-size: 12px; margin: 16px 0 0; line-height: 1.6; }
