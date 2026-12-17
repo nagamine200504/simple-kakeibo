@@ -227,6 +227,7 @@ function renderList(monthEntries) {
     deleteButton.addEventListener("click", () => {
       if (!confirm("この記録を削除しますか？")) return;
       entries = entries.filter((e) => e.id !== entry.id);
+      deleteEntryFromCloud(entry.id);
       if (editingId === entry.id) resetForm();
       saveEntries();
       render();
@@ -243,6 +244,7 @@ function renderList(monthEntries) {
       settleButton.addEventListener("click", () => {
         entry.reimbursed = !entry.reimbursed;
         saveEntries();
+        upsertEntryToCloud(entry);
         render();
       });
       item.appendChild(settleButton);
@@ -344,6 +346,7 @@ el.submitButton.addEventListener("click", () => {
   // 目印は支出のときだけ。回収済みの状態は編集しても保つ
   const reimbursable = formType === "expense" && el.reimbursableInput.checked;
 
+  let savedEntry = null;
   if (editingId) {
     const entry = entries.find((e) => e.id === editingId);
     if (entry) {
@@ -356,9 +359,10 @@ el.submitButton.addEventListener("click", () => {
         reimbursable,
         reimbursed: reimbursable ? Boolean(entry.reimbursed) : false,
       });
+      savedEntry = entry;
     }
   } else {
-    entries.push({
+    savedEntry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       type: formType,
       amount,
@@ -368,10 +372,12 @@ el.submitButton.addEventListener("click", () => {
       reimbursable,
       reimbursed: false,
       createdAt: Date.now(),
-    });
+    };
+    entries.push(savedEntry);
   }
 
   saveEntries();
+  if (savedEntry) upsertEntryToCloud(savedEntry);
   // 記録した日付の月に表示を合わせる（過去の日付で入れたとき用）
   viewMonth = date.slice(0, 7);
   resetForm();
@@ -566,6 +572,7 @@ importFileInput.addEventListener("change", async () => {
 
   entries.push(...toAdd);
   saveEntries();
+  for (const entry of toAdd) upsertEntryToCloud(entry);
   // 追加した一番新しい記録の月に表示を合わせる
   viewMonth = toAdd.map((entry) => entry.date).sort().at(-1).slice(0, 7);
   render();
@@ -573,11 +580,177 @@ importFileInput.addEventListener("change", async () => {
 });
 
 // ============================================================
+// 端末間の同期（Firebase）
+//
+// 仕組み:
+// - ログインすると、クラウド（Firestore）の自分の記録を
+//   リアルタイムで受け取る（onSnapshot）
+// - この端末にだけある記録（ログイン前に付けたもの）は
+//   初回に自動でアップロードする
+// - 記録・編集・削除のたびにクラウドへも送る
+// - ログインしていない間は今までどおり端末内だけで動く
+//
+// 「同期済みID」は、クラウドにあると分かっている記録のID一覧。
+// 別の端末で削除された記録を、古い端末が復活させないための目印。
+// ============================================================
+
+const SYNCED_IDS_KEY = "simple-kakeibo-synced-ids-v1";
+let currentUser = null;
+let firestoreDb = null;
+let unsubscribeSnapshot = null;
+let syncedIds = new Set(JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || "[]"));
+
+const syncEl = {
+  status: document.getElementById("syncStatus"),
+  loginForm: document.getElementById("syncLoginForm"),
+  emailInput: document.getElementById("syncEmailInput"),
+  passwordInput: document.getElementById("syncPasswordInput"),
+  error: document.getElementById("syncError"),
+  userInfo: document.getElementById("syncUserInfo"),
+  userEmail: document.getElementById("syncUserEmail"),
+};
+
+function saveSyncedIds() {
+  localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...syncedIds]));
+}
+
+function entriesCollection() {
+  return firestoreDb.collection("users").doc(currentUser.uid).collection("entries");
+}
+
+// 記録1件をクラウドへ送る（ログイン中だけ）
+function upsertEntryToCloud(entry) {
+  if (!currentUser || !firestoreDb) return;
+  syncedIds.add(entry.id);
+  saveSyncedIds();
+  entriesCollection()
+    .doc(entry.id)
+    .set({ ...entry, updatedAt: Date.now() })
+    .catch(() => setSyncStatus("同期に失敗しました。通信を確認してください。"));
+}
+
+function deleteEntryFromCloud(id) {
+  syncedIds.delete(id);
+  saveSyncedIds();
+  if (!currentUser || !firestoreDb) return;
+  entriesCollection()
+    .doc(id)
+    .delete()
+    .catch(() => setSyncStatus("同期に失敗しました。通信を確認してください。"));
+}
+
+function setSyncStatus(message) {
+  syncEl.status.textContent = message;
+}
+
+function showSyncError(message) {
+  syncEl.error.textContent = message;
+  syncEl.error.hidden = !message;
+}
+
+// Firebase のエラーコードを分かりやすい日本語にする
+function syncErrorMessage(error) {
+  const messages = {
+    "auth/invalid-email": "メールアドレスの形が正しくありません。",
+    "auth/weak-password": "パスワードは6文字以上にしてください。",
+    "auth/email-already-in-use": "このメールアドレスは登録済みです。「ログイン」を押してください。",
+    "auth/invalid-credential": "メールアドレスかパスワードが違います。",
+    "auth/user-not-found": "このメールアドレスは未登録です。「新規登録」を押してください。",
+    "auth/wrong-password": "パスワードが違います。",
+    "auth/network-request-failed": "通信に失敗しました。ネット接続を確認してください。",
+  };
+  return messages[error.code] || `失敗しました（${error.code || error.message}）`;
+}
+
+function initSync() {
+  if (!window.FIREBASE_CONFIG || !window.firebase) {
+    setSyncStatus("同期はまだ設定されていません。記録はこの端末だけに保存されます。");
+    syncEl.loginForm.hidden = true;
+    return;
+  }
+
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  firestoreDb = firebase.firestore();
+  // オフラインでも記録できて、つながったときに送れるようにする
+  firestoreDb.enablePersistence().catch(() => {});
+
+  firebase.auth().onAuthStateChanged((user) => {
+    currentUser = user;
+    if (unsubscribeSnapshot) {
+      unsubscribeSnapshot();
+      unsubscribeSnapshot = null;
+    }
+
+    if (!user) {
+      syncEl.loginForm.hidden = false;
+      syncEl.userInfo.hidden = true;
+      setSyncStatus("ログインすると、ほかの端末と自動で同期されます。今はこの端末だけに保存されています。");
+      return;
+    }
+
+    syncEl.loginForm.hidden = true;
+    syncEl.userInfo.hidden = false;
+    syncEl.userEmail.textContent = user.email;
+    setSyncStatus("同期中…");
+
+    unsubscribeSnapshot = entriesCollection().onSnapshot(
+      (snapshot) => {
+        const cloudEntries = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+        const cloudIds = new Set(cloudEntries.map((entry) => entry.id));
+
+        // この端末にだけある記録（ログイン前に付けたもの）はアップロードする。
+        // 同期済みIDに入っているのにクラウドにないものは、
+        // 別の端末で削除されたものなので復活させない
+        const localOnly = entries.filter(
+          (entry) => !cloudIds.has(entry.id) && !syncedIds.has(entry.id)
+        );
+        for (const entry of localOnly) upsertEntryToCloud(entry);
+
+        entries = [...cloudEntries, ...localOnly];
+        syncedIds = new Set([...cloudIds, ...localOnly.map((entry) => entry.id)]);
+        saveSyncedIds();
+        saveEntries();
+        render();
+        setSyncStatus("同期済み。ほかの端末でも同じ記録が見えます。");
+      },
+      () => setSyncStatus("同期に失敗しました。通信を確認してください。")
+    );
+  });
+
+  const signIn = async (register) => {
+    showSyncError("");
+    const email = syncEl.emailInput.value.trim();
+    const password = syncEl.passwordInput.value;
+    if (!email || !password) {
+      showSyncError("メールアドレスとパスワードを入れてください。");
+      return;
+    }
+    try {
+      if (register) {
+        await firebase.auth().createUserWithEmailAndPassword(email, password);
+      } else {
+        await firebase.auth().signInWithEmailAndPassword(email, password);
+      }
+      syncEl.passwordInput.value = "";
+    } catch (error) {
+      showSyncError(syncErrorMessage(error));
+    }
+  };
+
+  document.getElementById("loginButton").addEventListener("click", () => signIn(false));
+  document.getElementById("registerButton").addEventListener("click", () => signIn(true));
+  document.getElementById("logoutButton").addEventListener("click", () => {
+    firebase.auth().signOut();
+  });
+}
+
+// ============================================================
 // 起動
 // ============================================================
 
 resetForm();
 render();
+initSync();
 
 // Service Worker を登録すると、オフラインでも開けるようになる
 if ("serviceWorker" in navigator) {

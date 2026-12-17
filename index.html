@@ -95,10 +95,41 @@
       <h2>記録一覧</h2>
       <ul id="entryList" class="entry-list"></ul>
       <p id="emptyMessage" class="empty-message">この月の記録はまだありません。</p>
-      <p class="note">記録はこのスマホの中だけに保存されます。機種変更の前などは「CSV保存」で控えを取り、新しいスマホで「CSV読込」から戻せます。</p>
+      <p class="note">記録はこの端末に保存され、下の「端末間の同期」でログインするとほかの端末とも同期されます。念のため、たまに「CSV保存」で控えを取るのもおすすめです。</p>
+    </section>
+
+    <!-- 端末間の同期（Firebase） -->
+    <section class="card">
+      <h2>端末間の同期</h2>
+      <p id="syncStatus" class="sync-status">同期の状態を確認中…</p>
+
+      <div id="syncLoginForm">
+        <label class="field-label" for="syncEmailInput">メールアドレス</label>
+        <input id="syncEmailInput" class="text-input" type="email" autocomplete="email" placeholder="例：you@example.com">
+        <label class="field-label" for="syncPasswordInput">パスワード</label>
+        <input id="syncPasswordInput" class="text-input" type="password" autocomplete="current-password" placeholder="6文字以上">
+        <p id="syncError" class="form-error" role="alert" hidden></p>
+        <div class="form-buttons">
+          <button id="registerButton" class="sub-button" type="button">新規登録</button>
+          <button id="loginButton" class="main-button" type="button">ログイン</button>
+        </div>
+        <p class="note">初めての端末では「新規登録」、2台目以降は同じメールアドレスとパスワードで「ログイン」してください。ログインすると、この端末の記録が自動で同期されます。</p>
+      </div>
+
+      <div id="syncUserInfo" hidden>
+        <p class="sync-user"><span id="syncUserEmail"></span> でログイン中</p>
+        <div class="form-buttons">
+          <button id="logoutButton" class="sub-button" type="button">ログアウト</button>
+        </div>
+      </div>
     </section>
   </main>
 
+  <!-- Firebase（同期用）。compat 版は今までの書き方のまま使える -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

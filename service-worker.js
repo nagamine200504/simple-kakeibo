@@ -10,13 +10,14 @@
 // ファイルを更新したら CACHE_NAME の数字を上げること。
 // ============================================================
 
-const CACHE_NAME = "kakeibo-v4";
+const CACHE_NAME = "kakeibo-v5";
 const FILES_TO_CACHE = [
   ".",
   "index.html",
   "style.css",
   "app.js",
   "manifest.webmanifest",
+  "firebase-config.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
 ];
