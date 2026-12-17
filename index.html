@@ -48,7 +48,29 @@
       </div>
       <p id="effectiveRow" class="effective-row" hidden>実質支出（返ってくる分を除く） <strong id="effectiveExpense">¥0</strong></p>
       <p id="pendingRow" class="pending-row" hidden>返金待ち（全期間） <strong id="pendingTotal">¥0</strong></p>
-      <div id="categoryBreakdown" class="breakdown"></div>
+    </section>
+
+    <!-- グラフ -->
+    <section class="card">
+      <h2>グラフ</h2>
+
+      <h3 class="graph-title">カテゴリ別（支出）</h3>
+      <div id="categoryChart"></div>
+
+      <h3 class="graph-title">日別支出</h3>
+      <div id="dailyChart"></div>
+      <p class="graph-legend">
+        <span class="legend-dot effective"></span>実質支出
+        <span class="legend-dot reimbursable"></span>返ってくる分
+      </p>
+
+      <h3 class="graph-title">直近6か月の推移</h3>
+      <div id="trendChart"></div>
+      <p class="graph-legend">
+        <span class="legend-dot income"></span>収入
+        <span class="legend-dot expense"></span>支出
+        <span class="legend-dot effective"></span>実質支出
+      </p>
     </section>
 
     <!-- 記録するフォーム -->

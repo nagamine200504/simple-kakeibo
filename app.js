@@ -32,7 +32,9 @@ const el = {
   balanceLabel: document.getElementById("balanceLabel"),
   incomeTotal: document.getElementById("incomeTotal"),
   expenseTotal: document.getElementById("expenseTotal"),
-  categoryBreakdown: document.getElementById("categoryBreakdown"),
+  categoryChart: document.getElementById("categoryChart"),
+  dailyChart: document.getElementById("dailyChart"),
+  trendChart: document.getElementById("trendChart"),
   effectiveRow: document.getElementById("effectiveRow"),
   effectiveExpense: document.getElementById("effectiveExpense"),
   pendingRow: document.getElementById("pendingRow"),
@@ -138,7 +140,7 @@ function render() {
     el.pendingTotal.textContent = `${formatYen(total)}（${pending.length}件）`;
   }
 
-  renderBreakdown(monthEntries);
+  renderGraphs(monthEntries);
   renderList(monthEntries);
   renderForm();
 }
@@ -149,39 +151,204 @@ function sum(list, type) {
     .reduce((total, entry) => total + entry.amount, 0);
 }
 
-// カテゴリ別の支出を、金額の大きい順にバーで出す
-function renderBreakdown(monthEntries) {
+// ============================================================
+// グラフ（ライブラリなしで SVG と CSS だけで描く）
+// ============================================================
+
+// カテゴリごとの色（落ち着いた色で統一）
+const CATEGORY_COLORS = {
+  "食費": "#7a8b99",
+  "交通": "#7d9b8a",
+  "日用品": "#a89a7d",
+  "娯楽": "#9a7d8b",
+  "交際": "#7d8ba8",
+  "その他": "#b0b5b2",
+};
+const FALLBACK_COLORS = ["#8ba3a8", "#a8a37d", "#8b7da8", "#a87d7d"];
+
+function renderGraphs(monthEntries) {
+  renderCategoryChart(monthEntries);
+  renderDailyChart(monthEntries);
+  renderTrendChart();
+}
+
+// カテゴリ別の円グラフ（ドーナツ型）
+// 円周を割合で区切って、色の違う弧を並べる
+function renderCategoryChart(monthEntries) {
   const totals = new Map();
   for (const entry of monthEntries) {
     if (entry.type !== "expense") continue;
     totals.set(entry.category, (totals.get(entry.category) || 0) + entry.amount);
   }
-
-  el.categoryBreakdown.innerHTML = "";
   const sorted = [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  const max = sorted.length ? sorted[0][1] : 0;
+  const total = sorted.reduce((sum, [, amount]) => sum + amount, 0);
 
-  for (const [category, total] of sorted) {
-    const row = document.createElement("div");
-    row.className = "breakdown-row";
-
-    const name = document.createElement("span");
-    name.textContent = category;
-
-    const track = document.createElement("div");
-    track.className = "breakdown-bar-track";
-    const bar = document.createElement("div");
-    bar.className = "breakdown-bar";
-    bar.style.width = `${max ? Math.round((total / max) * 100) : 0}%`;
-    track.appendChild(bar);
-
-    const amount = document.createElement("span");
-    amount.className = "breakdown-amount";
-    amount.textContent = formatYen(total);
-
-    row.append(name, track, amount);
-    el.categoryBreakdown.appendChild(row);
+  el.categoryChart.innerHTML = "";
+  if (!total) {
+    el.categoryChart.innerHTML = '<p class="empty-message">この月の支出はまだありません。</p>';
+    return;
   }
+
+  const radius = 70;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  let fallbackIndex = 0;
+  const segments = [];
+  const legendRows = [];
+
+  for (const [category, amount] of sorted) {
+    const color = CATEGORY_COLORS[category] || FALLBACK_COLORS[fallbackIndex++ % FALLBACK_COLORS.length];
+    const length = (amount / total) * circumference;
+    segments.push(
+      `<circle cx="90" cy="90" r="${radius}" fill="none" stroke="${color}" stroke-width="28" ` +
+      `stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" ` +
+      `transform="rotate(-90 90 90)"></circle>`
+    );
+    offset += length;
+
+    const row = document.createElement("div");
+    row.className = "donut-legend-row";
+    const dot = document.createElement("span");
+    dot.className = "legend-dot";
+    dot.style.background = color;
+    const name = document.createElement("span");
+    name.className = "donut-legend-name";
+    name.textContent = category;
+    const value = document.createElement("span");
+    value.className = "donut-legend-amount";
+    value.textContent = `${formatYen(amount)}（${Math.round((amount / total) * 100)}%）`;
+    row.append(dot, name, value);
+    legendRows.push(row);
+  }
+
+  const wrap = document.createElement("div");
+  wrap.className = "donut-wrap";
+  const donut = document.createElement("div");
+  donut.className = "donut";
+  donut.innerHTML =
+    `<svg viewBox="0 0 180 180" role="img" aria-label="カテゴリ別の支出の円グラフ">${segments.join("")}</svg>` +
+    `<div class="donut-center">支出合計<strong>${formatYen(total)}</strong></div>`;
+  const legend = document.createElement("div");
+  legend.className = "donut-legend";
+  legend.append(...legendRows);
+  wrap.append(donut, legend);
+  el.categoryChart.appendChild(wrap);
+}
+
+// 日別支出の棒グラフ
+// 棒の下が実質支出、上が返ってくる分（積み上げ）
+function renderDailyChart(monthEntries) {
+  const [year, month] = viewMonth.split("-").map(Number);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const daily = Array.from({ length: daysInMonth }, () => ({ effective: 0, reimbursable: 0 }));
+
+  for (const entry of monthEntries) {
+    if (entry.type !== "expense") continue;
+    const day = Number(entry.date.slice(8, 10));
+    if (entry.reimbursable) daily[day - 1].reimbursable += entry.amount;
+    else daily[day - 1].effective += entry.amount;
+  }
+  const max = Math.max(...daily.map((d) => d.effective + d.reimbursable), 0);
+
+  el.dailyChart.innerHTML = "";
+  if (!max) {
+    el.dailyChart.innerHTML = '<p class="empty-message">この月の支出はまだありません。</p>';
+    return;
+  }
+
+  const chart = document.createElement("div");
+  chart.className = "daily-chart";
+  const labels = document.createElement("div");
+  labels.className = "daily-labels";
+
+  daily.forEach((day, index) => {
+    const total = day.effective + day.reimbursable;
+    const column = document.createElement("div");
+    column.className = "daily-day";
+    column.title = `${month}月${index + 1}日 ${formatYen(total)}`;
+    const bar = document.createElement("div");
+    bar.className = "daily-bar";
+    bar.style.height = `${Math.max((total / max) * 100, total ? 3 : 0)}%`;
+    if (day.effective) {
+      const segment = document.createElement("div");
+      segment.className = "segment-effective";
+      segment.style.height = `${(day.effective / total) * 100}%`;
+      bar.appendChild(segment);
+    }
+    if (day.reimbursable) {
+      const segment = document.createElement("div");
+      segment.className = "segment-reimbursable";
+      segment.style.height = `${(day.reimbursable / total) * 100}%`;
+      bar.appendChild(segment);
+    }
+    column.appendChild(bar);
+    chart.appendChild(column);
+
+    const label = document.createElement("span");
+    // 日付の数字は 1, 5, 10, 15, 20, 25, 30 日だけ出す（混まないように）
+    label.textContent = [1, 5, 10, 15, 20, 25, 30].includes(index + 1) ? index + 1 : "";
+    labels.appendChild(label);
+  });
+
+  el.dailyChart.append(chart, labels);
+}
+
+// 直近6か月の推移（収入・支出・実質支出の折れ線）
+function renderTrendChart() {
+  const [year, month] = viewMonth.split("-").map(Number);
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const key = monthKey(new Date(year, month - 1 - i, 1));
+    const monthEntries = entries.filter((entry) => entry.date.startsWith(key));
+    const expense = sum(monthEntries, "expense");
+    const reimbursable = monthEntries
+      .filter((entry) => entry.type === "expense" && entry.reimbursable)
+      .reduce((total, entry) => total + entry.amount, 0);
+    months.push({
+      label: `${Number(key.slice(5, 7))}月`,
+      income: sum(monthEntries, "income"),
+      expense,
+      effective: expense - reimbursable,
+    });
+  }
+
+  const max = Math.max(...months.flatMap((m) => [m.income, m.expense, m.effective]), 0);
+  el.trendChart.innerHTML = "";
+  if (!max) {
+    el.trendChart.innerHTML = '<p class="empty-message">まだ記録がありません。</p>';
+    return;
+  }
+
+  // SVG の座標: 横 320 × 縦 170、グラフ部分は上下左右に余白を取る
+  const width = 320, height = 170;
+  const left = 8, right = width - 8, top = 12, bottom = height - 24;
+  const x = (index) => left + (index / (months.length - 1)) * (right - left);
+  const y = (value) => bottom - (value / max) * (bottom - top);
+
+  const line = (keyName, color, dashed = false) => {
+    const points = months.map((m, i) => `${x(i)},${y(m[keyName])}`).join(" ");
+    const dots = months
+      .map((m, i) => `<circle cx="${x(i)}" cy="${y(m[keyName])}" r="3.5" fill="${color}"><title>${m.label} ${formatYen(m[keyName])}</title></circle>`)
+      .join("");
+    const dash = dashed ? ' stroke-dasharray="6 4"' : "";
+    return `<polyline points="${points}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash}></polyline>${dots}`;
+  };
+
+  const grid = [0, 0.5, 1]
+    .map((ratio) => `<line class="grid-line" x1="${left}" x2="${right}" y1="${y(max * ratio)}" y2="${y(max * ratio)}"></line>`)
+    .join("");
+  const labels = months
+    .map((m, i) => `<text x="${x(i)}" y="${height - 6}" text-anchor="middle">${m.label}</text>`)
+    .join("");
+
+  el.trendChart.innerHTML =
+    `<svg class="trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="直近6か月の収入・支出・実質支出の推移">` +
+    grid +
+    line("income", "#7d9b8a") +
+    line("expense", "#7a8b99") +
+    line("effective", "#5f7484", true) +
+    labels +
+    `</svg>`;
 }
 
 function renderList(monthEntries) {

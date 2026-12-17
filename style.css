@@ -126,37 +126,121 @@ body {
 .pending-row { margin-top: 6px; }
 .pending-row strong { color: var(--income); font-size: 16px; }
 
-/* カテゴリ別の支出バー */
-.breakdown { margin-top: 16px; text-align: left; }
-.breakdown:empty { margin-top: 0; }
+/* --- グラフ --- */
+.graph-title { font-size: 14px; margin: 20px 0 10px; }
+.graph-title:first-of-type { margin-top: 4px; }
 
-.breakdown-row {
-  display: grid;
-  grid-template-columns: 72px 1fr 84px;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 0;
-  font-size: 13px;
+.graph-legend {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
 }
 
-.breakdown-bar-track {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--border);
+.legend-dot {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.legend-dot.income { background: var(--income); }
+.legend-dot.expense { background: var(--accent); }
+.legend-dot.effective { background: #5f7484; }
+.legend-dot.reimbursable { background: #b9cdc0; }
+
+/* カテゴリ別の円グラフ */
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.donut {
+  position: relative;
+  width: 150px; height: 150px;
+  flex-shrink: 0;
+}
+
+.donut svg { width: 100%; height: 100%; }
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.donut-center strong {
+  font-size: 17px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-legend { flex: 1; min-width: 0; font-size: 13px; }
+
+.donut-legend-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 0;
+}
+
+.donut-legend-row .legend-dot { margin-right: 0; flex-shrink: 0; }
+.donut-legend-name { flex: 1; min-width: 0; }
+.donut-legend-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 日別支出の棒グラフ */
+.daily-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 110px;
+}
+
+.daily-day {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.daily-bar {
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
   overflow: hidden;
 }
 
-.breakdown-bar {
-  height: 100%;
-  border-radius: 999px;
-  background: var(--accent);
-  opacity: 0.85;
+.daily-bar .segment-effective { background: #5f7484; }
+.daily-bar .segment-reimbursable { background: #b9cdc0; }
+
+.daily-labels {
+  display: flex;
+  gap: 2px;
+  margin-top: 4px;
 }
 
-.breakdown-amount {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.daily-labels span {
+  flex: 1;
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
 }
+
+/* 月ごとの推移（折れ線） */
+.trend-chart { width: 100%; height: auto; display: block; }
+.trend-chart text { fill: var(--muted); font-size: 11px; }
+.trend-chart .grid-line { stroke: var(--border); stroke-width: 1; }
 
 /* --- フォーム --- */
 .segmented {
